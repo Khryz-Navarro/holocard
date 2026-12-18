@@ -59,6 +59,8 @@ function Slider({ label, value, min, max, step, onChange }) {
 
 const ARTWORK_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork';
 const REVEAL_KEY = 'holocard:lastDailyReveal';
+const UI_SCALE_KEY = 'holocard:uiScale';
+const UI_SIZES = [['S', 0.9], ['M', 1], ['L', 1.2], ['XL', 1.4]];
 
 // Silhouette → reveal intro for the Pokémon of the Day. Plays once per local day; the user clicks to reveal.
 function DailyReveal({ id, name, onDone }) {
@@ -97,7 +99,7 @@ function DailyReveal({ id, name, onDone }) {
           <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
         </svg>
       ) : (<>
-      <p className="daily-reveal-kicker relative text-[11px] sm:text-xs font-bold uppercase tracking-[0.35em] text-amber-200/90">Pokémon of the Day</p>
+      <p className="hud daily-reveal-kicker relative text-[11px] sm:text-xs font-bold uppercase tracking-[0.35em] text-amber-200/90">Pokémon of the Day</p>
       <img src={`${ARTWORK_BASE}/${id}.png`} alt={revealed ? name || `Pokémon #${id}` : 'Mystery Pokémon silhouette'}
         className={`daily-reveal-art relative object-contain ${revealed ? 'is-revealed' : ''}`} draggable="false" />
       <h2 className={`daily-reveal-title relative font-extrabold tracking-tight text-center px-4 ${revealed ? 'text-white' : 'text-amber-300'}`}
@@ -105,7 +107,7 @@ function DailyReveal({ id, name, onDone }) {
         {revealed ? `It's ${name || `#${id}`}!` : "Who's that Pokémon?"}
       </h2>
       <button type="button" autoFocus={phase === 'guess' || phase === 'reveal'} key={revealed ? 'continue' : 'reveal'}
-        className={`daily-reveal-btn relative px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${revealed ? 'text-slate-400' : 'bg-amber-400 text-slate-900 shadow-lg shadow-amber-500/30 hover:bg-amber-300 animate-pulse'}`}>
+        className={`hud daily-reveal-btn relative px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${revealed ? 'text-slate-400' : 'bg-amber-400 text-slate-900 shadow-lg shadow-amber-500/30 hover:bg-amber-300 animate-pulse'}`}>
         {revealed ? `${tapWord} to continue` : `${tapWord} to reveal`}
       </button>
       </>)}
@@ -154,6 +156,13 @@ export default function App() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [search, setSearch] = useState('');
   const iconicDrag = useDragScroll();
+  const [uiScale, setUiScale] = useState(() => {
+    try { return Number(localStorage.getItem(UI_SCALE_KEY)) || 1; } catch { return 1; }
+  });
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ui-scale', uiScale);
+    try { localStorage.setItem(UI_SCALE_KEY, uiScale); } catch { /* storage blocked: size just isn't remembered */ }
+  }, [uiScale]);
   const [dailyId] = useState(dailyPokemonId);
   const [showReveal, setShowReveal] = useState(() => {
     try { return localStorage.getItem(REVEAL_KEY) !== new Date().toDateString(); }
@@ -225,15 +234,15 @@ export default function App() {
       </div>
 
       {/* Top-Left Brand & Status Badge */}
-      <div className="fixed top-4 left-4 z-20 flex items-center gap-3 pointer-events-none">
-        <div className="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
-          <div className="w-3 h-3 rounded-full transition-colors duration-500"
+      <div className="hud hud-brand fixed top-4 left-4 z-20 flex items-center gap-3 pointer-events-none">
+        <div className="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto min-w-0">
+          <div className="w-3 h-3 shrink-0 rounded-full transition-colors duration-500"
             style={{ backgroundColor: themeColor, boxShadow: `0 0 12px ${themeColor}` }} />
-          <div>
+          <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">
               POKÉ<span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300">HOLO</span> 3D
             </h1>
-            <p className="text-[11px] text-slate-400 font-medium">{subtitle}</p>
+            <p className="text-[11px] text-slate-400 font-medium truncate" title={subtitle}>{subtitle}</p>
           </div>
         </div>
 
@@ -254,13 +263,13 @@ export default function App() {
 
       {/* Credits */}
       <a href="https://github.com/Khryz-Navarro/holocard" target="_blank" rel="noopener noreferrer"
-        className="fixed bottom-4 left-4 z-20 glass-panel rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-white transition-colors">
+        className="hud fixed bottom-4 left-4 z-20 glass-panel rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-white transition-colors">
         Made by <span className="font-semibold text-cyan-300">Khryz Navarro</span>
       </a>
 
       {/* Toast Notification */}
       <div role="status" aria-live="polite"
-        className={`fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-panel rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-amber-200 border-amber-400/30 pointer-events-none transition-all duration-300 ${toast.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[-8px]'}`}>
+        className={`hud fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-panel rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-amber-200 border-amber-400/30 pointer-events-none transition-all duration-300 ${toast.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[-8px]'}`}>
         <span className="flex items-center gap-2">{toast.icon && <Icon name={toast.icon} className="w-4 h-4 shrink-0" />}{toast.msg}</span>
       </div>
 
@@ -270,7 +279,7 @@ export default function App() {
         aria-expanded={settingsOpen}
         aria-controls="settings-panel"
         onClick={() => setSettingsOpen((o) => !o)}
-        className="fixed top-4 right-4 z-30 glass-panel hover:bg-white/10 active:scale-95 transition-all rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-100 flex items-center gap-2"
+        className="hud fixed top-4 right-4 z-30 glass-panel hover:bg-white/10 active:scale-95 transition-all rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-100 flex items-center gap-2"
       >
         <svg className="w-4 h-4 text-cyan-300" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -281,7 +290,7 @@ export default function App() {
 
       {/* Settings Panel */}
       <aside id="settings-panel"
-        className={`settings-panel ${settingsOpen ? '' : 'is-hidden'} fixed top-16 left-4 right-4 sm:left-auto sm:right-4 sm:w-[360px] max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar z-30 glass-panel rounded-2xl p-4`}>
+        className={`hud settings-panel ${settingsOpen ? '' : 'is-hidden'} fixed top-16 left-4 right-4 sm:left-auto sm:right-4 sm:w-[360px] max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar z-30 glass-panel rounded-2xl p-4`}>
         <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-200">Card Settings</span>
@@ -422,6 +431,19 @@ export default function App() {
             <Slider label="Foil Intensity" value={ui.foilIntensity} min="0.2" max="1.8" step="0.05" onChange={engine.setFoilIntensity} />
             <Slider label="Spin Speed" value={ui.spinSpeed} min="0.1" max="5" step="0.1" onChange={engine.setSpinSpeed} />
             <Slider label="Pop-Out Distance" value={ui.popOutDepth} min="0.04" max="0.55" step="0.01" onChange={engine.setPopOutDepth} />
+
+            {/* UI Size (scales the settings and on-screen controls) */}
+            <div>
+              <div className={sectionLabel}>UI Size</div>
+              <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="UI size">
+                {UI_SIZES.map(([label, scale]) => (
+                  <button key={label} type="button" onClick={() => setUiScale(scale)} aria-pressed={uiScale === scale}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${chipClass(uiScale === scale)}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Card Editor */}
             {form && (

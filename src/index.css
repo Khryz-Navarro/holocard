@@ -96,6 +96,24 @@ input[type="range"]::-webkit-slider-thumb:hover {
   animation: spinSlow 1.2s linear infinite;
 }
 
+/* Big screens (1440p and up, incl. ultrawide): the HUD is sized in px, so scale it up to match.
+   Under zoom, vh lengths are scaled too, so the panel height divides by the zoom to stay on screen. */
+@media (min-width: 1920px) and (min-height: 1300px) {
+  :root { --hud-zoom: 1.35; }
+}
+@media (min-width: 2880px) and (min-height: 1900px) {
+  :root { --hud-zoom: 1.8; }
+}
+.hud { zoom: calc(var(--hud-zoom, 1) * var(--ui-scale, 1)); }  /* --ui-scale: the UI Size setting */
+.settings-panel { max-height: calc(100vh / (var(--hud-zoom, 1) * var(--ui-scale, 1)) - 5.5rem); }
+/* Phones: the title badge and Settings button share one row, so cap the UI Size there */
+@media (max-width: 480px) {
+  .hud { zoom: min(var(--ui-scale, 1), 1.1); }
+  .settings-panel { max-height: calc(100vh / min(var(--ui-scale, 1), 1.1) - 5.5rem); }
+  /* Leave room for the Settings button; the subtitle truncates instead of running under it */
+  .hud-brand { max-width: calc(100vw / min(var(--ui-scale, 1), 1.1) - 9.5rem); }
+}
+
 /* First-load card placeholder: bouncing, spinning Poké Ball */
 .card-loader-ball { animation: pokeballBounce 0.9s ease-in-out infinite; }
 .card-loader-shadow {
@@ -146,8 +164,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 .daily-reveal-art {
   /* Fit narrow phones and short landscape screens */
-  width: min(20rem, 70vw, 42dvh);
-  height: min(20rem, 70vw, 42dvh);
+  width: min(34rem, 70vw, 42dvh);
+  height: min(34rem, 70vw, 42dvh);
   filter: brightness(0) drop-shadow(0 0 18px rgba(56, 189, 248, 0.55));
   animation: revealPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   transition: filter 0.45s ease-out;
@@ -160,7 +178,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .daily-reveal-btn { margin-top: min(1.5rem, 3dvh); }
 .daily-reveal-title {
   margin-top: min(1rem, 2dvh);
-  font-size: clamp(1.5rem, min(7vw, 7dvh), 3rem);
+  font-size: clamp(1.5rem, min(7vw, 7dvh), 4.5rem);
   line-height: 1.1;
   text-shadow: 0 4px 0 rgba(30, 58, 138, 0.9), 0 0 24px rgba(250, 204, 21, 0.35);
   animation: revealPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
