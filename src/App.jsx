@@ -141,6 +141,12 @@ export default function App() {
         )}
       </div>
 
+      {/* Credits */}
+      <a href="https://github.com/Khryz-Navarro/holocard" target="_blank" rel="noopener noreferrer"
+        className="fixed bottom-4 left-4 z-20 glass-panel rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-white transition-colors">
+        Made by <span className="font-semibold text-cyan-300">Khryz Navarro</span>
+      </a>
+
       {/* Toast Notification */}
       <div role="status" aria-live="polite"
         className={`fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-panel rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-amber-200 border-amber-400/30 pointer-events-none transition-all duration-300 ${toast.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[-8px]'}`}>
