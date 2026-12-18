@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEngine, dailyPokemonId } from './engine.js';
+import pokeballUrl from './assets/pokeball.png';
 import { TYPE_THEMES, ICONIC_POKEMON, HOLO_NAMES } from './data.js';
 
 const chipClass = (active, activeCls = 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100') =>
@@ -146,6 +147,7 @@ export default function App() {
   const engineRef = useRef(null);
   const [ui, setUi] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [cardReady, setCardReady] = useState(false);
   const [toast, setToast] = useState({ msg: 'Notification', icon: null, visible: false });
   const [form, setForm] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -169,6 +171,7 @@ export default function App() {
       onChange: ({ loading: l, ...snap }) => {
         setUi(snap);
         if (l !== undefined) setLoading(l);
+        if (l === false) setCardReady(true);
       },
       onToast: (msg, icon = null) => {
         setToast({ msg, icon, visible: true });
@@ -212,6 +215,14 @@ export default function App() {
     <>
       {/* 3D WebGL Container */}
       <div id="canvas-container" ref={containerRef} aria-label="Interactive 3D Pokémon Card" />
+
+      {/* First-load placeholder where the card will appear */}
+      <div role="status" aria-hidden={cardReady}
+        className={`fixed inset-0 z-10 flex flex-col items-center justify-center pointer-events-none transition-opacity duration-500 ${cardReady ? 'opacity-0' : 'opacity-100'}`}>
+        <img src={pokeballUrl} alt="" className="card-loader-ball w-14 h-14" draggable="false" />
+        <div className="card-loader-shadow" aria-hidden="true" />
+        <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-400">Loading card…</p>
+      </div>
 
       {/* Top-Left Brand & Status Badge */}
       <div className="fixed top-4 left-4 z-20 flex items-center gap-3 pointer-events-none">

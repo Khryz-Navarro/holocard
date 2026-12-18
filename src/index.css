@@ -96,6 +96,30 @@ input[type="range"]::-webkit-slider-thumb:hover {
   animation: spinSlow 1.2s linear infinite;
 }
 
+/* First-load card placeholder: bouncing, spinning Poké Ball */
+.card-loader-ball { animation: pokeballBounce 0.9s ease-in-out infinite; }
+.card-loader-shadow {
+  width: 2.75rem;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.55);
+  filter: blur(2px);
+  animation: pokeballShadow 0.9s ease-in-out infinite;
+}
+@keyframes pokeballBounce {
+  0% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-22px) rotate(180deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+@keyframes pokeballShadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.6; }
+  50% { transform: scaleX(0.6); opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-loader-ball, .card-loader-shadow { animation: none; }
+}
+
 /* Pokémon of the Day intro */
 .daily-reveal {
   background: radial-gradient(circle at 50% 45%, #1e3a8a 0%, #0b1226 55%, #04060b 100%);

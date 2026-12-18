@@ -1550,6 +1550,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
   }
 
   const cardGroup = new THREE.Group();
+  cardGroup.visible = false; // hidden until the first Pokémon is drawn; App shows a loader meanwhile
   scene.add(cardGroup);
 
   const cardWidth = 2.5;
@@ -2078,6 +2079,8 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
           showToast(`Loaded ${fallback.name} from offline showcase data.`);
         } else {
           notify({ loading: false });
+          // First load failed (e.g. offline): fall back to built-in data instead of leaving the card hidden
+          if (!cardGroup.visible) return loadPokemon(ICONIC_POKEMON[0].id);
           showToast(`Pokémon "${query}" not found. Try a name or #1–1025.`);
           return;
         }
@@ -2097,6 +2100,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     drawPsaLabels(state.currentPokemon);
     updateSceneTheme(state.currentPokemon);
     syncEditorInputs();
+    cardGroup.visible = true;
     notify({ loading: false });
   }
 
