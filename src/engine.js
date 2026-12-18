@@ -21,6 +21,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     popOutDepth: 0.21,
     foilIntensity: 1.0,
     autoSpin: false,
+    spinSpeed: 1.0,
     cursorTilt: true,
     floatBob: true,
     showParticles: true,
@@ -1794,6 +1795,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       popOutDepth: state.popOutDepth,
       foilIntensity: state.foilIntensity,
       autoSpin: state.autoSpin,
+      spinSpeed: state.spinSpeed,
       cursorTilt: state.cursorTilt,
       floatBob: state.floatBob,
       showParticles: state.showParticles,
@@ -2232,7 +2234,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
 
     // Auto-Showcase Spin
     if (state.autoSpin && !state.isDragging) {
-      state.targetRotY += 0.008;
+      state.targetRotY += 0.008 * state.spinSpeed;
     }
 
     // Smooth spring-like interpolation for rotation + hover tilt
@@ -2376,6 +2378,12 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     setFoilIntensity(v) {
       state.foilIntensity = v;
       holoMaterial.uniforms.uIntensity.value = v;
+      notify();
+    },
+    setSpinSpeed(v) {
+      state.spinSpeed = v;
+      // Adjusting speed implies the user wants it spinning
+      state.autoSpin = true;
       notify();
     },
     setPopOutDepth(v) {

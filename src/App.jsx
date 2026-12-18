@@ -302,6 +302,7 @@ export default function App() {
             </div>
 
             <Slider label="Foil Intensity" value={ui.foilIntensity} min="0.2" max="1.8" step="0.05" onChange={engine.setFoilIntensity} />
+            <Slider label="Spin Speed" value={ui.spinSpeed} min="0.1" max="5" step="0.1" onChange={engine.setSpinSpeed} />
             <Slider label="Pop-Out Distance" value={ui.popOutDepth} min="0.04" max="0.55" step="0.01" onChange={engine.setPopOutDepth} />
 
             {/* Card Editor */}
