@@ -426,6 +426,7 @@ export default function App() {
                 className={ui.popOut3D ? '!border-cyan-400/40 !bg-cyan-500/15 hover:!bg-cyan-500/25 !text-cyan-100' : ''} />
               <Toggle icon="sparkles" label="Particles" on={ui.showParticles} onClick={engine.toggleParticles} />
               <Toggle icon="photo" label="Parallax" on={ui.artParallax} onClick={engine.toggleArtParallax} />
+              <Toggle icon="cube" label="Pop-Out Holo" on={ui.popOutHolo} onClick={engine.togglePopOutHolo} className="col-span-2" />
             </div>
 
             <Slider label="Foil Intensity" value={ui.foilIntensity} min="0.2" max="1.8" step="0.05" onChange={engine.setFoilIntensity} />

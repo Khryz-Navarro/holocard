@@ -33,6 +33,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     floatBob: true,
     showParticles: true,
     artParallax: true,
+    popOutHolo: true,
     isFlipped: false,
     // Interaction state
     isDragging: false,
@@ -1722,6 +1723,30 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     metalness: 0.08,
     side: THREE.DoubleSide
   });
+  // Holo foil sheen on the pop-out Pokémon. Shares the card shader's uniform objects, so time,
+  // pointer, Foil Intensity and Shiny stay in sync with the card without extra wiring.
+  const popOutHoloUniform = { value: 1.0 }; // Pop-Out Holo toggle
+  popOutMainMat.onBeforeCompile = (shader) => {
+    const { uTime, uPointer, uIntensity, uIsShiny } = holoMaterial.uniforms;
+    Object.assign(shader.uniforms, { uTime, uPointer, uIntensity, uIsShiny, uPopHolo: popOutHoloUniform });
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime;
+        uniform vec2 uPointer;
+        uniform float uIntensity;
+        uniform float uIsShiny;
+        uniform float uPopHolo;`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        // Diagonal rainbow bands that slide as the card tilts or the pointer moves
+        float popTilt = normal.x * 1.8 + normal.y * 1.4 + uPointer.x * 0.65 - uPointer.y * 0.5;
+        float popDiag = vMapUv.x * 1.3 + vMapUv.y;
+        vec3 popSpec = 0.5 + 0.5 * cos(6.28318 * (popDiag * 0.9 + popTilt + vec3(0.0, 0.33, 0.67)));
+        float popBand = pow(0.5 + 0.5 * sin(popDiag * 12.0 + popTilt * 7.0 + uTime * 0.6), 3.0);
+        // Keep dark outlines crisp: sheen only on the lit parts of the artwork
+        float popLum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 popTint = mix(popSpec, vec3(1.0, 0.85, 0.4), uIsShiny * 0.5);
+        gl_FragColor.rgb += popTint * (0.1 + 0.3 * popBand) * smoothstep(0.08, 0.5, popLum) * uIntensity * uPopHolo;`);
+  };
   const popOutMainMesh = new THREE.Mesh(popOutGeo, popOutMainMat);
   popOutSpriteGroup.add(popOutMainMesh);
 
@@ -1870,6 +1895,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       floatBob: state.floatBob,
       showParticles: state.showParticles,
       artParallax: state.artParallax,
+      popOutHolo: state.popOutHolo,
       ...extra
     });
   }
@@ -2474,6 +2500,12 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       ambientParticles.visible = state.showParticles;
       burstParticles.visible = state.showParticles;
       showToast(state.showParticles ? 'Particles enabled' : 'Particles turned OFF', 'sparkles');
+      notify();
+    },
+    togglePopOutHolo() {
+      state.popOutHolo = !state.popOutHolo;
+      popOutHoloUniform.value = state.popOutHolo ? 1.0 : 0.0;
+      showToast(state.popOutHolo ? 'Pop-Out holo shimmer enabled' : 'Pop-Out holo shimmer turned OFF', 'cube');
       notify();
     },
     toggleArtParallax() {
