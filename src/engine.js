@@ -2084,8 +2084,12 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
      10. ACTIONS (called from React)
      ========================================================================= */
   async function rerenderWithArtwork() {
-    const img = await loadArtworkImage(state.currentPokemon.id, state.isShiny);
-    if (disposed) return;
+    const { id } = state.currentPokemon;
+    const isShiny = state.isShiny;
+    const img = await loadArtworkImage(id, isShiny);
+    // Drop stale loads: shiny was toggled (or Pokémon changed) while this one was downloading
+    if (disposed || isShiny !== state.isShiny || id !== state.currentPokemon.id) return;
+    state.currentArtworkImg = img;
     renderCardTextures(state.currentPokemon, img);
     drawPsaLabels(state.currentPokemon);
     notify();
