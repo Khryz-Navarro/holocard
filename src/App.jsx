@@ -113,6 +113,34 @@ function DailyReveal({ id, name, onDone }) {
   );
 }
 
+// Mouse click-drag to scroll a horizontal row (touch already swipes natively).
+// A drag past a few px swallows the click, so letting go over a chip doesn't select it.
+function useDragScroll() {
+  const drag = useRef({ down: false, moved: false, x: 0, left: 0 });
+  return {
+    onPointerDown: (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      Object.assign(drag.current, { down: true, moved: false, x: e.clientX, left: e.currentTarget.scrollLeft });
+    },
+    onPointerMove: (e) => {
+      const d = drag.current;
+      if (!d.down) return;
+      const dx = e.clientX - d.x;
+      if (Math.abs(dx) > 4) d.moved = true;
+      if (d.moved) e.currentTarget.scrollLeft = d.left - dx;
+    },
+    onPointerUp: () => { drag.current.down = false; },
+    onPointerLeave: () => { drag.current.down = false; },
+    onClickCapture: (e) => {
+      if (!drag.current.moved) return;
+      drag.current.moved = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    onDragStart: (e) => e.preventDefault()
+  };
+}
+
 export default function App() {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
@@ -123,6 +151,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const iconicDrag = useDragScroll();
   const [dailyId] = useState(dailyPokemonId);
   const [showReveal, setShowReveal] = useState(() => {
     try { return localStorage.getItem(REVEAL_KEY) !== new Date().toDateString(); }
@@ -310,7 +339,7 @@ export default function App() {
             {/* Quick-Pick Iconic Pokémon */}
             <div>
               <div className={sectionLabel}>Iconic Pokémon</div>
-              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div {...iconicDrag} className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 cursor-grab active:cursor-grabbing select-none">
                 {ICONIC_POKEMON.map((q) => (
                   <button key={q.id} type="button" onClick={() => engine.loadPokemon(q.id)}
                     className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap transition-all active:scale-95 ${chipClass(q.id === p.id)}`}>
