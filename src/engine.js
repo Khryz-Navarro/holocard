@@ -4,6 +4,13 @@ import { TYPE_THEMES, ILLUSTRATORS, ICONIC_POKEMON, HOLO_NAMES, FALLBACK_EVO_CHA
 
 // Three.js card engine, ported from the original index.html.
 // React owns the UI; the engine owns the scene and calls back with state snapshots.
+// Pokémon of the Day: same pick for everyone on a given local date.
+// Stepping by 389 (coprime with 1025) visits all 1025 Pokémon before any repeats.
+export function dailyPokemonId(date = new Date()) {
+  const dayNumber = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  return (dayNumber * 389) % 1025 + 1;
+}
+
 export function createEngine(container, { onChange, onToast, onEditorSync }) {
   /* =========================================================================
      2. APPLICATION STATE
@@ -2140,7 +2147,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
   canvasEl.addEventListener('wheel', (e) => {
     e.preventDefault();
     state.targetCameraZ += e.deltaY * 0.003;
-    state.targetCameraZ = Math.max(3.3, Math.min(8.5, state.targetCameraZ));
+    state.targetCameraZ = Math.max(3.3, Math.min(Math.max(8.5, defaultCameraZ() + 1), state.targetCameraZ));
   }, { passive: false });
 
   /* =========================================================================
@@ -2272,11 +2279,34 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
   }
 
   // Responsive Resize Handler
+  // shortcut: approximate size of the top-left title badge in px; measure the DOM if the badge layout changes a lot.
+  const HEADER_RIGHT_PX = 300;
+  const HEADER_BOTTOM_PX = 84;
+
+  // Camera distance that keeps the whole card on screen and clear of the title badge.
+  function defaultCameraZ() {
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const aspect = W / H;
+    let z = Math.max(5.4, (cardWidth + 0.3) / aspect / (2 * tanHalf));
+    // Only when the card would reach under the badge (narrow or short screens) reserve room above it
+    const cardHalfPx = (cardWidth / 2) / (2 * z * tanHalf * aspect) * W;
+    if (W / 2 - cardHalfPx < HEADER_RIGHT_PX) {
+      const usable = Math.max(H - 2 * HEADER_BOTTOM_PX, H * 0.5);
+      z = Math.max(z, (cardHeight + 0.2) * H / usable / (2 * tanHalf));
+    }
+    return state.showPsaSlab ? z * (6.4 / 5.4) : z;
+  }
+
   function onResize() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    state.targetCameraZ = defaultCameraZ();
   }
+  state.cameraZ = state.targetCameraZ = defaultCameraZ();
+  camera.position.z = state.cameraZ;
   window.addEventListener('resize', onResize);
 
   /* =========================================================================
@@ -2378,7 +2408,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     backTexture.needsUpdate = true;
   };
   cardBackImg.src = cardBackUrl;
-  loadPokemon(6); // Start with iconic Charizard #6
+  loadPokemon(dailyPokemonId());
   animate();
 
   return {
@@ -2413,10 +2443,10 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       state.showPsaSlab = !state.showPsaSlab;
       psaSlabGroup.visible = state.showPsaSlab;
       if (state.showPsaSlab) {
-        state.targetCameraZ = Math.max(state.targetCameraZ, 6.4);
+        state.targetCameraZ = Math.max(state.targetCameraZ, defaultCameraZ());
         showToast('PSA GEM MT 10 Graded Slab enabled!', 'shield');
       } else {
-        state.targetCameraZ = 5.4;
+        state.targetCameraZ = defaultCameraZ();
       }
       notify();
     },
@@ -2483,7 +2513,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       state.isFlipped = false;
       state.targetRotY = 0;
       state.targetRotX = 0;
-      state.targetCameraZ = state.showPsaSlab ? 6.4 : 5.4;
+      state.targetCameraZ = defaultCameraZ();
       state.autoSpin = false;
       notify();
     },

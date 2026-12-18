@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { createEngine } from './engine.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createEngine, dailyPokemonId } from './engine.js';
 import { TYPE_THEMES, ICONIC_POKEMON, HOLO_NAMES } from './data.js';
 
 const chipClass = (active, activeCls = 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100') =>
@@ -56,6 +56,68 @@ function Slider({ label, value, min, max, step, onChange }) {
   );
 }
 
+const ARTWORK_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork';
+const REVEAL_KEY = 'holocard:lastDailyReveal';
+
+// Silhouette → reveal intro for the Pokémon of the Day. Plays once per local day; the user clicks to reveal.
+function DailyReveal({ id, name, onDone }) {
+  const [phase, setPhase] = useState('loading'); // loading → guess → reveal → out
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setPhase('guess');
+    img.onerror = onDone; // no artwork, no intro
+    img.src = `${ARTWORK_BASE}/${id}.png`;
+  }, [id, onDone]);
+
+  // After the reveal, linger on the name, then fade out
+  useEffect(() => {
+    if (phase === 'reveal') {
+      const t = setTimeout(() => setPhase('out'), 2400);
+      return () => clearTimeout(t);
+    }
+    if (phase === 'out') {
+      const t = setTimeout(onDone, 600);
+      return () => clearTimeout(t);
+    }
+  }, [phase, onDone]);
+
+  const onClick = () => setPhase((ph) => (ph === 'loading' ? ph : ph === 'guess' ? 'reveal' : 'out'));
+
+  const loaded = phase !== 'loading';
+  const tapWord = window.matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
+  const revealed = phase === 'reveal' || phase === 'out';
+
+  return (
+    <div role="dialog" aria-label="Pokémon of the Day" onClick={onClick}
+      className={`daily-reveal fixed inset-0 z-50 flex flex-col items-center justify-center cursor-pointer select-none ${phase === 'out' ? 'is-out' : ''}`}>
+      <div className="daily-reveal-rays" aria-hidden="true" />
+      {revealed && <div className="daily-reveal-flash" aria-hidden="true" />}
+      {/* Backdrop covers the card from the first paint; content waits for the artwork */}
+      <div className="daily-reveal-content relative flex flex-col items-center justify-center">
+      {!loaded ? (
+        <svg className="relative w-10 h-10 text-amber-300 animate-spin-slow" viewBox="0 0 24 24" fill="none" aria-label="Loading">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+          <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
+        </svg>
+      ) : (<>
+      <p className="daily-reveal-kicker relative text-[11px] sm:text-xs font-bold uppercase tracking-[0.35em] text-amber-200/90">Pokémon of the Day</p>
+      <img src={`${ARTWORK_BASE}/${id}.png`} alt={revealed ? name || `Pokémon #${id}` : 'Mystery Pokémon silhouette'}
+        className={`daily-reveal-art relative object-contain ${revealed ? 'is-revealed' : ''}`} draggable="false" />
+      <h2 className={`daily-reveal-title relative font-extrabold tracking-tight text-center px-4 ${revealed ? 'text-white' : 'text-amber-300'}`}
+        key={revealed ? 'name' : 'q'}>
+        {revealed ? `It's ${name || `#${id}`}!` : "Who's that Pokémon?"}
+      </h2>
+      <button type="button" autoFocus={!revealed}
+        className={`daily-reveal-btn relative px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${revealed ? 'text-slate-400' : 'bg-amber-400 text-slate-900 shadow-lg shadow-amber-500/30 hover:bg-amber-300 animate-pulse'}`}>
+        {revealed ? `${tapWord} to continue` : `${tapWord} to reveal`}
+      </button>
+      </>)}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
@@ -66,6 +128,16 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [dailyId] = useState(dailyPokemonId);
+  const [showReveal, setShowReveal] = useState(() => {
+    try { return localStorage.getItem(REVEAL_KEY) !== new Date().toDateString(); }
+    catch { return true; } // storage blocked: just play it
+  });
+  const endReveal = useCallback(() => {
+    // Mark seen only once it has played, so closing the tab mid-intro doesn't skip today's reveal
+    try { localStorage.setItem(REVEAL_KEY, new Date().toDateString()); } catch { /* ignore */ }
+    setShowReveal(false);
+  }, []);
 
   useEffect(() => {
     let toastTimer;
@@ -140,6 +212,10 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {showReveal && (
+        <DailyReveal id={dailyId} name={ui?.pokemon?.id === dailyId ? ui.pokemon.name : null} onDone={endReveal} />
+      )}
 
       {/* Credits */}
       <a href="https://github.com/Khryz-Navarro/holocard" target="_blank" rel="noopener noreferrer"
