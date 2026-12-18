@@ -103,7 +103,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
   animation: revealIn 0.35s ease-out both;
   transition: opacity 0.6s ease;
 }
-.daily-reveal.is-out { opacity: 0; pointer-events: none; }
+.daily-reveal.is-out {
+  pointer-events: none;
+  /* Must be an animation: the revealIn fill would otherwise pin opacity at 1 */
+  animation: revealFadeOut 0.9s ease-in-out forwards;
+}
+.daily-reveal.is-out .daily-reveal-content { animation: revealContentOut 0.6s ease-in forwards; }
 .daily-reveal-rays {
   /* Square sized off the longer side, so the corners never show while it spins on any aspect ratio */
   position: absolute;
@@ -154,6 +159,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
   100% { transform: scale(1); }
 }
 @keyframes revealFlash { from { opacity: 0.85; } to { opacity: 0; } }
+@keyframes revealFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes revealContentOut {
+  to { opacity: 0; transform: scale(1.06); filter: blur(6px); }
+}
 /* Dual-screen devices (e.g. Surface Duo spanned): keep the content off the hinge, on the first screen */
 @media (horizontal-viewport-segments: 2) {
   .daily-reveal-content {
