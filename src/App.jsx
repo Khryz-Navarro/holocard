@@ -70,19 +70,14 @@ function DailyReveal({ id, name, onDone }) {
     img.src = `${ARTWORK_BASE}/${id}.png`;
   }, [id, onDone]);
 
-  // After the reveal, linger on the name, then fade out
+  // The user's second click starts the fade-out; unmount once it has finished
   useEffect(() => {
-    if (phase === 'reveal') {
-      const t = setTimeout(() => setPhase('out'), 2400);
-      return () => clearTimeout(t);
-    }
-    if (phase === 'out') {
-      const t = setTimeout(onDone, 600);
-      return () => clearTimeout(t);
-    }
+    if (phase !== 'out') return;
+    const t = setTimeout(onDone, 900); // matches revealFadeOut
+    return () => clearTimeout(t);
   }, [phase, onDone]);
 
-  const onClick = () => setPhase((ph) => (ph === 'loading' ? ph : ph === 'guess' ? 'reveal' : 'out'));
+  const onClick = () => setPhase((ph) => ({ guess: 'reveal', reveal: 'out' }[ph] || ph));
 
   const loaded = phase !== 'loading';
   const tapWord = window.matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
@@ -108,7 +103,7 @@ function DailyReveal({ id, name, onDone }) {
         key={revealed ? 'name' : 'q'}>
         {revealed ? `It's ${name || `#${id}`}!` : "Who's that Pokémon?"}
       </h2>
-      <button type="button" autoFocus={!revealed}
+      <button type="button" autoFocus={phase === 'guess' || phase === 'reveal'} key={revealed ? 'continue' : 'reveal'}
         className={`daily-reveal-btn relative px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${revealed ? 'text-slate-400' : 'bg-amber-400 text-slate-900 shadow-lg shadow-amber-500/30 hover:bg-amber-300 animate-pulse'}`}>
         {revealed ? `${tapWord} to continue` : `${tapWord} to reveal`}
       </button>
