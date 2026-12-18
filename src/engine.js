@@ -25,6 +25,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     cursorTilt: true,
     floatBob: true,
     showParticles: true,
+    artParallax: true,
     isFlipped: false,
     // Interaction state
     isDragging: false,
@@ -108,6 +109,17 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
   frontTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const maskTexture = new THREE.CanvasTexture(maskCanvas);
+
+  // Art-window parallax: scenery drawn oversized into its own texture, then sampled
+  // in the shader with a view-dependent offset so it appears recessed behind the card surface.
+  const ART_BG_MARGIN = 0.12;   // extra scenery on each side, as a fraction of the window
+  const ART_BG_DEPTH = 0.32;    // how far behind the card surface the scenery sits (world units)
+  const artBgCanvas = document.createElement('canvas');
+  const artBgCtx = artBgCanvas.getContext('2d');
+  let artBgTexture = new THREE.CanvasTexture(artBgCanvas);
+  artBgTexture.colorSpace = THREE.SRGBColorSpace;
+  const artRect = new THREE.Vector4(0, 0, 0, 0);   // uv min.xy, max.xy of the art window
+  const artDepth = new THREE.Vector2(0, 0);        // depth in window-local units (x, y)
   maskTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const etchTexture = new THREE.CanvasTexture(etchCanvas);
@@ -1072,6 +1084,23 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     // Draw Scenic Type-Themed Art Background
     drawScenicArtBackground(ctx, artX, artY, artW, artH, pokemon.type);
 
+    // Oversized copy of the scenery for the parallax layer
+    const bgW = Math.round(artW * (1 + ART_BG_MARGIN * 2));
+    const bgH = Math.round(artH * (1 + ART_BG_MARGIN * 2));
+    if (artBgCanvas.width !== bgW || artBgCanvas.height !== bgH) {
+      artBgCanvas.width = bgW;
+      artBgCanvas.height = bgH;
+      // GPU storage is sized on first upload, so a new size needs a fresh texture
+      artBgTexture.dispose();
+      artBgTexture = new THREE.CanvasTexture(artBgCanvas);
+      artBgTexture.colorSpace = THREE.SRGBColorSpace;
+      holoMaterial.uniforms.uArtBgTex.value = artBgTexture;
+    }
+    drawScenicArtBackground(artBgCtx, 0, 0, bgW, bgH, pokemon.type);
+    artBgTexture.needsUpdate = true;
+    artRect.set(artX / CARD_W, 1 - (artY + artH) / CARD_H, (artX + artW) / CARD_W, 1 - artY / CARD_H);
+    artDepth.set(ART_BG_DEPTH / ((artW / CARD_W) * cardWidth), ART_BG_DEPTH / ((artH / CARD_H) * cardHeight));
+
     // Update 3D Pop-Out layer textures and position
     updatePopOutArtwork(artworkImg, artY, artH, artW);
 
@@ -1310,9 +1339,13 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vViewDir;
+    varying vec3 vTangent;
+    varying vec3 vBitangent;
 
     void main() {
       vUv = uv;
+      vTangent = normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+      vBitangent = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
       vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
       vNormal = normalize(normalMatrix * normal);
       vViewDir = normalize(-mvPosition.xyz);
@@ -1329,10 +1362,17 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
     uniform int uHoloStyle;
     uniform float uIntensity;
     uniform float uIsShiny;
+    uniform sampler2D uArtBgTex;
+    uniform vec4 uArtRect;
+    uniform vec2 uArtDepth;
+    uniform float uArtMargin;
+    uniform float uArtParallax;
 
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vViewDir;
+    varying vec3 vTangent;
+    varying vec3 vBitangent;
 
     vec3 rainbow(float t) {
       vec3 a = vec3(0.5, 0.5, 0.5);
@@ -1367,6 +1407,23 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       vec2 parallaxUv = vUv + (V.xy * 0.015);
       vec4 baseColor = texture2D(uCardTex, vUv);
       vec4 mask = texture2D(uMaskTex, vUv);
+
+      // Art-window parallax: trace the view ray down to the recessed scenery layer
+      vec2 artMin = uArtRect.xy;
+      vec2 artMax = uArtRect.zw;
+      if (uArtParallax > 0.5 && all(greaterThanEqual(vUv, artMin)) && all(lessThanEqual(vUv, artMax))) {
+        vec2 local = (vUv - artMin) / (artMax - artMin);
+        vec2 vt = vec2(dot(V, normalize(vTangent)), dot(V, normalize(vBitangent)));
+        float vz = max(dot(V, N), 0.15);
+        vec2 shift = clamp(-vt / vz * uArtDepth, vec2(-uArtMargin * 0.95), vec2(uArtMargin * 0.95));
+        vec3 scenery = texture2D(uArtBgTex, (local + uArtMargin + shift) / (1.0 + 2.0 * uArtMargin)).rgb;
+        // Soft inner shadow along the window edge sells the depth
+        vec2 edge = min(local, 1.0 - local);
+        scenery *= mix(0.55, 1.0, smoothstep(0.0, 0.06, min(edge.x, edge.y)));
+        // mask.r is dark over a flat-printed Pokémon: keep it on the surface, swap only the scenery
+        float sceneryWeight = smoothstep(0.3, 0.9, mask.r);
+        baseColor.rgb = mix(baseColor.rgb, scenery, sceneryWeight);
+      }
       float etch = texture2D(uEtchTex, vUv * 1.4).r;
 
       float tiltPhase = (V.x * 1.85 + V.y * 1.45) + (uPointer.x * 0.65 - uPointer.y * 0.5);
@@ -1447,7 +1504,12 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       uPointer:   { value: new THREE.Vector2(0, 0) },
       uHoloStyle: { value: 0 },
       uIntensity: { value: 1.0 },
-      uIsShiny:   { value: 0.0 }
+      uIsShiny:   { value: 0.0 },
+      uArtBgTex:  { value: artBgTexture },
+      uArtRect:   { value: artRect },
+      uArtDepth:  { value: artDepth },
+      uArtMargin: { value: ART_BG_MARGIN },
+      uArtParallax: { value: 1.0 }
     }
   });
 
@@ -1799,6 +1861,7 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       cursorTilt: state.cursorTilt,
       floatBob: state.floatBob,
       showParticles: state.showParticles,
+      artParallax: state.artParallax,
       ...extra
     });
   }
@@ -2373,6 +2436,12 @@ export function createEngine(container, { onChange, onToast, onEditorSync }) {
       ambientParticles.visible = state.showParticles;
       burstParticles.visible = state.showParticles;
       showToast(state.showParticles ? 'Particles enabled' : 'Particles turned OFF', 'sparkles');
+      notify();
+    },
+    toggleArtParallax() {
+      state.artParallax = !state.artParallax;
+      holoMaterial.uniforms.uArtParallax.value = state.artParallax ? 1.0 : 0.0;
+      showToast(state.artParallax ? 'Art window parallax enabled' : 'Art window parallax turned OFF', 'photo');
       notify();
     },
     setFoilIntensity(v) {

@@ -304,7 +304,8 @@ export default function App() {
               <Toggle icon="updown" label="Float" on={ui.floatBob} onClick={engine.toggleFloatBob} />
               <Toggle icon="cube" label="3D Pop-Out" on={ui.popOut3D} onClick={engine.togglePopOut}
                 className={ui.popOut3D ? '!border-cyan-400/40 !bg-cyan-500/15 hover:!bg-cyan-500/25 !text-cyan-100' : ''} />
-              <Toggle icon="sparkles" label="Particles" on={ui.showParticles} onClick={engine.toggleParticles} className="col-span-2" />
+              <Toggle icon="sparkles" label="Particles" on={ui.showParticles} onClick={engine.toggleParticles} />
+              <Toggle icon="photo" label="Parallax" on={ui.artParallax} onClick={engine.toggleArtParallax} />
             </div>
 
             <Slider label="Foil Intensity" value={ui.foilIntensity} min="0.2" max="1.8" step="0.05" onChange={engine.setFoilIntensity} />
